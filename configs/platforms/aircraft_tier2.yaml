@@ -1,0 +1,34 @@
+# Tier 2 Aircraft: full phased array, local fusion, RL beamforming
+# Simulated Orin NX compute budget
+
+platform:
+  type: "aircraft_tier2"
+  tier: 2
+
+sensor:
+  type: "phased_array"
+  M: 8                          # array elements
+  f0_hz: 2.4e9
+  sigma_theta_rad: 0.04         # ~2.3 deg bearing noise
+  sigma_phi_rad: 0.02           # elevation noise
+  sigma_freq_hz: 1.0e6
+  p_miss: 0.1
+  lambda_fa: 0.5
+  noise_power: 0.01
+
+fusion:
+  engines: ["gmm", "track"]
+  state_encoding: "grid"
+  n_grid: 32
+  STATE_DIM: 128
+
+beamforming:
+  enabled: true
+  agent: "ppo"
+  action_space: "lcmv_2d"       # (theta_beam, theta_null)
+  sinr_threshold_db: 10.0
+  alpha_smooth: 0.05
+
+compute_budget:
+  max_inference_ms: 10          # Orin NX budget for RL inference
+  max_fusion_ms: 5

@@ -1,0 +1,48 @@
+# CogEW Sandbox global defaults
+# Extends EW Experiments configs with 3D geometry and multi-node orchestration
+
+# Operating area
+area:
+  x_extent_m: 50000    # 50 km East
+  y_extent_m: 50000    # 50 km North
+  z_max_m: 10000       # 10 km AGL
+
+# Array (inherited from EW Experiments)
+array:
+  M: 8
+  f0_hz: 2.4e9
+  half_wavelength_spacing: true
+
+# Fusion state
+STATE_DIM: 128
+fusion:
+  state_encoding: "grid"
+  n_grid: 32
+  threat_scale: 1.0
+
+# Simulation
+sim:
+  dt_s: 0.1            # 100ms tick
+  episode_len: 500
+  seed: 42
+
+# Propagation
+propagation:
+  model: "free_space"   # Phase 1: FSPL only
+  freq_hz: 2.4e9
+
+# MCP
+mcp:
+  transport: "zeromq"
+  pub_addr: "tcp://127.0.0.1:5555"
+  sub_addr: "tcp://127.0.0.1:5556"
+  req_addr: "tcp://127.0.0.1:5557"
+  heartbeat_interval_s: 1.0
+  node_timeout_s: 5.0
+
+# Logging
+logging:
+  level: "INFO"
+  output_dir: "outputs"
+  log_mcp_traffic: true
+  log_detections: true

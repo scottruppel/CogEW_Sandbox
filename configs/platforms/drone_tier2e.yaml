@@ -1,0 +1,31 @@
+# Tier 2E Expendable Drone: cheap SDR, high P_miss, no beamforming
+# Simulated Orin Nano compute budget
+
+platform:
+  type: "drone_tier2e"
+  tier: "2E"
+
+sensor:
+  type: "cheap_sdr"
+  M: 1                          # single element (no array)
+  f0_hz: 2.4e9
+  sigma_theta_rad: 0.15         # ~8.6 deg bearing noise (poor resolution)
+  sigma_phi_rad: 0.10
+  sigma_freq_hz: 5.0e6
+  p_miss: 0.4                   # high miss rate
+  lambda_fa: 1.0                # more false alarms
+  noise_power: 0.1
+
+fusion:
+  engines: []                   # no local fusion
+  state_encoding: "none"
+
+beamforming:
+  enabled: false
+
+compute_budget:
+  max_inference_ms: 0
+  max_fusion_ms: 0
+
+economics:
+  unit_cost_relative: 0.1       # 10% cost of Tier 2 aircraft

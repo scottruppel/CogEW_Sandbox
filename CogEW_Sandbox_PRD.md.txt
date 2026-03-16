@@ -1,0 +1,154 @@
+1. Executive Summary
+This PRD defines a 3D multi-platform demonstration sandbox that validates the cognitive EW research findings from the GMM beamforming study (2,460 training runs, 100 seeds per condition) in a realistic distributed sensing environment. The sandbox serves three purposes: research validation (confirming that GMM advantages transfer from 1D ULA simulation to 3D multi-platform geometry), capability demonstration (live system for Cyber Quest, AOC Summit, and investor meetings), and architecture prototype (real MCP orchestration, SigMF-cogew data flow, and multi-tier deployment running on a DGX Spark).
+The sandbox is a separate repository that imports proven algorithms from the cogew_tests research codebase as dependencies. It adds 3D scene management, multi-node orchestration via MCP, heterogeneous platform simulation, and a measurement framework designed to produce five quantifiable capability metrics: distributed sensing gain, fusion gap in 3D, MCP latency budget, graceful degradation under node loss, and dual-fusion switching gain.
+The system is designed for utility, not aesthetics. The visualization is a tactical display (top-down map, threat contours, SINR traces), not a 3D renderer. The MCP traffic between simulated nodes uses the identical protocol and message format intended for field deployment, meaning the demo infrastructure is also the integration test harness for the production system.
+2. Repository Architecture
+2.1 Separation of Concerns
+cogew_tests (existing): Research simulation. Controlled experiments, seed sweeps, publication-quality statistics. Hydra configs, train/evaluate pipeline, 100-seed reproducibility. Contains fusion layer implementations (TrackCatalogFusion, GMMFusion, OracleFusion), grid encoding logic, BeamformingEnv, DirectWeightEnv, trained policy checkpoints.
+cogew_sandbox (new): Systems integration demonstrator. 3D scene management, multi-node orchestration, MCP server, heterogeneous platform simulation, measurement framework. Imports from cogew_tests as a Python package dependency.
+2.2 Dependency Structure
+•	cogew_sandbox imports: fusion layers, grid encoding, environment wrappers, trained policies from cogew_tests
+•	cogew_sandbox provides: 3D scene geometry, propagation model, platform kinematics, MCP server, multi-process node orchestration, measurement and logging
+•	Upgrade path: improving a fusion algorithm in cogew_tests and retraining produces a new checkpoint that drops into the sandbox without touching demo infrastructure
+2.3 Open/Proprietary Boundary
+•	Open components: MCP interface definitions, SigMF-cogew schema, scene configuration format, measurement protocol
+•	Proprietary components: fusion algorithms, trained model weights, RL policies, dual-fusion meta-controller logic
+•	This split aligns with classification boundaries and the integration layer PRD (PRD-COGEW-001 Section 10)
+ 
+3. System Architecture
+3.1 Compute Platform
+Primary development and demonstration platform: NVIDIA DGX Spark (or equivalent multi-GPU workstation). The DGX Spark hosts the full simulation: electromagnetic scene, physics engine, all emitter models, propagation, and the MCP server. Each simulated aircraft runs as a separate process (or container) communicating through MCP over localhost. The MCP traffic between simulated nodes uses the production protocol and message format.
+3.2 Process Architecture
+Process	Role	Compute Profile	Tier
+Scene Server	3D EM environment, emitter models, propagation, ground truth	Host GPU (physics)	N/A
+Aircraft 1 (Tier 2)	High-quality phased array, full fusion, RL beamforming	Simulated Orin NX budget	Tier 2
+Aircraft 2 (Tier 2)	Second perspective, independent fusion, cooperative sensing	Simulated Orin NX budget	Tier 2
+Drone (Tier 2E)	Cheap SDR, high P_miss, sensor-only (no beamforming)	Simulated Orin Nano budget	Tier 2E
+Command Center (Tier 1)	Multi-source fusion, dual-fusion meta-controller, C2	Full GPU	Tier 1
+MCP Server	Orchestration, SigMF-cogew message routing, state management	CPU only	Infrastructure
+3.3 Communication Architecture
+•	All inter-node communication via MCP over gRPC/ZeroMQ
+•	Detection publications: SigMF-cogew annotated observations with platform ID, timestamp, bearing, power, confidence, sensor uncertainty
+•	Fusion queries: grid-encoded state vectors requested by beamforming agents from local or fused fusion engines
+•	State updates: SINR measurements, beam pattern status, node health published to command center
+•	Protocol identical to field deployment intent; demo validates MCP schema and latency characteristics
+ 
+4. 3D Electromagnetic Environment
+4.1 Scene Geometry
+•	Operating area: 50 x 50 km, altitude 0–10 km AGL
+•	Coordinate system: East-North-Up (ENU) centered on scene origin
+•	Aircraft positions and headings update each simulation tick; emitter geometry is relative to each platform
+4.2 Threat Emitters
+Emitter	Type	Characteristics	Purpose
+J1, J2	Barrage jammer	High power, broad angular coverage, fixed position	Baseline interference
+J3	Directional jammer	Narrow beam, azimuth sweep (1°/s), fixed position	Dynamic threat
+J4	Frequency-agile jammer	Hops across 3 bands every 500ms, fixed position	Sensor stress test
+J5	Pop-up jammer	Activates mid-scenario, high power burst	H3 adaptation test
+C1, C2	Comm emitters	Moderate power, must be distinguished from threats	Classification test
+4.3 Propagation Model
+•	Phase 1: Free-space path loss + directional antenna patterns (main lobe, sidelobes, back lobe)
+•	Phase 2 (future/CRADA): Terrain masking, atmospheric attenuation, multipath from Lincoln Lab validated models
+•	Each emitter has a 3D antenna pattern; received power at each platform computed from range, off-axis angle, and frequency
+4.4 Platform Kinematics
+•	Aircraft 1: Fixed-wing ISR orbit at 8 km AGL, 250 kt, entering from northwest
+•	Aircraft 2: Fixed-wing orbit at 5 km AGL, 200 kt, entering from southeast (geometric diversity)
+•	Drone (Tier 2E): Low-altitude (500 m AGL), slow (80 kt), expendable penetration route toward threat area
+•	Command Center: Fixed ground station, 0 m AGL, at scene edge (receives fused data, does not sense directly in Phase 1)
+ 
+5. Demonstration Phases
+5.1 Phase 1: Single Aircraft, Local Cognitive EW
+Objective: Validate core technology in 3D geometry. One aircraft, local fusion, adaptive beamforming.
+Setup: Aircraft 1 enters the scene. Onboard GMM fusion builds continuous threat density map from own detections. RL beamforming agent (grid-encoded state, 2D LCMV or 16D direct weights) steers array to maintain communication link to command center.
+Measurements: SINR over time as aircraft traverses scene. GMM vs track catalog comparison on identical flight path. Pop-up jammer (J5) activates mid-route to demonstrate H3 transient advantage.
+Success criteria: GMM-conditioned agent achieves measurably shallower SINR trough during pop-up than track-conditioned agent, consistent with 100-seed H3 results.
+5.2 Phase 2: Distributed Sensing via MCP
+Objective: Demonstrate multi-platform cooperative sensing and quantify distributed sensing gain.
+Setup: Aircraft 2 enters from a different bearing. Both aircraft publish detections to MCP server as SigMF-cogew observations. Command center Tier 1 fusion engine ingests detections from both and builds a fused GMM.
+Key demonstration: Two jammers overlapping from Aircraft 1’s perspective are well-separated from Aircraft 2’s perspective. Fused GMM resolves individual components using geometric diversity. This is the capability 1D simulation cannot show.
+Measurements: Single-aircraft SINR vs fused two-aircraft SINR (distributed sensing gain). MCP message rate, latency, and overhead as fraction of sensing cycle.
+Success criteria: Distributed sensing provides 3–6 dB SINR improvement. MCP overhead < 10% of sensing cycle time.
+5.3 Phase 3: Expendable Node and Degraded Operations
+Objective: Demonstrate heterogeneous node integration and graceful degradation.
+Setup: Tier 2E drone enters threat area with cheap sensor (high P_miss, low angular resolution). Contributes observations via MCP. Does not perform own beamforming. Mid-scenario, drone is “destroyed” (process terminates).
+Key demonstration: GMM fusion naturally weights low-confidence observations from cheap sensors. When node is lost, fused picture degrades gracefully. Track catalog must explicitly handle track-to-sensor assignment changes.
+Measurements: SINR with/without expendable node contributions. Degradation curve upon node loss (dB lost, cycles to restabilize). Per-node cost vs SINR contribution.
+Success criteria: Expendable node provides measurable SINR improvement at minimal cost. Loss causes < 3 dB degradation, restabilized within 5 sensing cycles.
+5.4 Phase 4: Dual-Fusion with Live Switching
+Objective: Demonstrate dual-fusion architecture from the paper.
+Setup: Command center runs both GMM and track catalog fusion engines in parallel. Meta-controller monitors grid state vector novelty (L2 distance between consecutive frames). When J5 activates, system switches to GMM-conditioned beamforming; after stabilization, switches to track catalog.
+Key demonstration: Live switching visible in SINR trace — shallow transient (GMM contribution) followed by high steady-state (track catalog contribution). Compare against single-fusion baselines.
+Measurements: Dual-fusion SINR vs GMM-only and track-only baselines across scenario with both transient events and stable periods.
+Success criteria: Dual-fusion achieves best-of-both-worlds SINR profile. Switching latency < 1 sensing cycle. No SINR penalty from switching mechanism itself.
+ 
+6. Measurement Framework
+The sandbox produces five quantifiable metrics that map directly to the demonstration narrative for each target audience.
+Metric	Definition	Target	Audience
+Distributed Sensing Gain	SINR(fused, 2 aircraft) − SINR(single aircraft), averaged over flight path	3–6 dB	Defense operators, investors
+Fusion Gap in 3D	Cohen’s d between GMM and track catalog final reward in 3D scenario (cf. d=1.73 in 16D)	|d| > 0.5	Wornell, academic
+MCP Latency Budget	MCP round-trip time / sensing cycle time	< 10%	System architects, acquisition
+Graceful Degradation	SINR loss upon expendable node destruction; cycles to restabilize	< 3 dB, < 5 cycles	Program managers, investors
+Dual-Fusion Switching Gain	SINR(dual-fusion) − max(SINR(GMM-only), SINR(track-only)) over mixed scenario	> 0 dB	All audiences
+6.1 Logging and Reproducibility
+•	All measurements logged with timestamps, platform IDs, scenario parameters, and random seeds
+•	Scene configurations stored as YAML (Hydra-compatible) for exact scenario reproduction
+•	MCP message traffic logged for post-hoc analysis of communication patterns and latency distributions
+•	Every run produces a measurement report compatible with publication_analysisv2.py aggregation
+ 
+7. Visualization (Tactical Display)
+The visualization is a utility display, not a 3D renderer. Designed for live demonstration and post-hoc analysis.
+7.1 Map View (Primary)
+•	Top-down 2D map: aircraft positions with heading indicators, emitter locations with range rings
+•	GMM threat density rendered as heat map contours overlaid on map
+•	Beam patterns shown as directional lobes from each aircraft position
+•	Exploitable corridors (low-threat regions) highlighted in green
+•	MCP link lines between nodes showing active connections
+7.2 SINR Trace Panel
+•	Real-time SINR over time for each aircraft, overlaid with scenario event markers (pop-up activation, node loss, fusion switching)
+•	Dual-fusion: show GMM trace, track trace, and active/blended trace simultaneously
+7.3 MCP Traffic Panel
+•	Real-time message flow: detection publications, fusion queries, state updates
+•	Latency histogram updated live
+•	Node health indicators (connected/degraded/lost)
+7.4 Grid Encoding Panel
+•	Live comparison of GMM and track catalog grid-encoded state vectors (32-bar chart, side by side)
+•	Highlights which fusion engine is currently driving the beamforming decision
+ 
+8. Explicit Non-Goals (Phase 1)
+•	No photorealistic 3D rendering, terrain visualization, or aircraft models
+•	No realistic RF propagation (multipath, atmospheric absorption, terrain masking) — free-space path loss only
+•	No real SDR hardware in the loop — fully simulated RF environment
+•	No classified data or scenarios — all parameters notional
+•	No CMMC compliance requirements — development environment only
+•	No multi-GPU distribution — all processes on single DGX Spark (or laptop for development)
+9. Development Plan
+9.1 Phase 1 Milestone: Single Aircraft (Target: 3 weeks)
+•	3D scene server with emitter models and free-space propagation
+•	Single aircraft process with onboard fusion (GMM and track catalog) and RL beamforming
+•	Grid-encoded state from 3D geometry (bearing computed from platform position and emitter location)
+•	SINR measurement and logging framework
+•	Tactical display: map view + SINR trace
+•	Validate H3 pop-up finding transfers from 1D to 3D
+9.2 Phase 2 Milestone: Multi-Platform MCP (Target: +3 weeks)
+•	MCP server with SigMF-cogew detection publication and fusion query interfaces
+•	Second aircraft process with independent sensing
+•	Tier 1 command center process with multi-source fusion
+•	Distributed sensing gain measurement
+•	MCP latency logging and analysis
+9.3 Phase 3 Milestone: Heterogeneous Nodes (Target: +2 weeks)
+•	Tier 2E expendable drone process with degraded sensor model
+•	Node loss simulation and graceful degradation measurement
+•	Expendable node economics calculation (SINR contribution vs node cost)
+9.4 Phase 4 Milestone: Dual-Fusion (Target: +2 weeks)
+•	Parallel fusion engine execution on command center
+•	Phase-switched meta-controller with novelty detector
+•	Dual-fusion switching gain measurement
+•	Full scenario run: all four phases in sequence as a single demonstration
+9.5 Total Estimated Timeline: 10 weeks to full demonstration
+Development can begin on personal hardware (laptop with RTX A2000) for Phases 1–2. DGX Spark required for full multi-node orchestration at realistic update rates. Each phase is independently demonstrable and independently valuable.
+ 
+10. Success Criteria by Audience
+Audience	What They Need to See	Key Metric
+Prof. Wornell / Academic	Research findings transfer from 1D to 3D multi-platform. Grid encoding enables modular architecture. Dual-fusion concept validated.	Fusion gap d > 0.5 in 3D
+Cyber Quest / AOC / Defense	Multi-aircraft cooperative EW. Real-time adaptive beamforming. Graceful degradation. Expendable node value.	Distributed sensing gain 3–6 dB
+Investors	Platform architecture (same middleware, three tiers). Open standards as moat. Data flywheel from every deployment.	MCP latency < 10%, graceful degradation
+Lincoln Lab (CRADA)	Infrastructure for collaborative research. Real MCP traffic for protocol validation. Measurement framework for joint experiments.	Reproducible, configurable scenarios

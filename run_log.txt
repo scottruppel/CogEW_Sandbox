@@ -1,0 +1,58 @@
+﻿python : 2026-03-13 19:54:26,825 [cogew_sandbox.scenario_loader] INFO: Loaded scenario: phase2_distributed_sensing 
+(Multi-platform cooperative sensing and distributed sensing gain)
+At C:\Users\Scott Ruppel\AppData\Local\Temp\ps-script-f837a8a5-3343-444f-8e86-5593306dc511.ps1:77 char:46
++ ... AI Projects\CogEW_Sandbox"; python scripts/run_phase2.py 2>&1 | Out-F ...
++                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-03-13 19:5...d sensing gain):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-03-13 19:54:26,825 [cogew_sandbox.scenario_loader] INFO: Built 7 emitters
+2026-03-13 19:54:26,826 [cogew_sandbox.scenario_loader] INFO: Built 3 platforms
+2026-03-13 19:54:26,841 [cogew_sandbox.scene_server] INFO: SceneServer initialized: 7 emitters, 3 platforms, dt=0.100s
+2026-03-13 19:54:26,869 [cogew_sandbox.traffic_logger] INFO: TrafficLogger writing to outputs\mcp_traffic.csv
+2026-03-13 19:54:26,909 [cogew_sandbox.mcp_client] INFO: MCPClient aircraft_1 connected: push=tcp://127.0.0.1:5556, 
+sub=tcp://127.0.0.1:5555, req=tcp://127.0.0.1:5557
+2026-03-13 19:54:26,909 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:26,909 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=track, encoding=grid
+2026-03-13 19:54:26,923 [cogew_sandbox.mcp_client] INFO: MCPClient aircraft_2 connected: push=tcp://127.0.0.1:5556, 
+sub=tcp://127.0.0.1:5555, req=tcp://127.0.0.1:5557
+2026-03-13 19:54:26,923 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:26,923 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=track, encoding=grid
+2026-03-13 19:54:39,167 [cogew_sandbox.aircraft_node] INFO: aircraft_1: loaded trained agent from 
+outputs\training_3d\ppo_3d_gmm.zip
+2026-03-13 19:54:39,191 [cogew_sandbox.aircraft_node] INFO: aircraft_2: loaded trained agent from 
+outputs\training_3d\ppo_3d_gmm.zip
+2026-03-13 19:54:39,214 [cogew_sandbox.mcp_client] INFO: MCPClient command_center connected: 
+push=tcp://127.0.0.1:5556, sub=tcp://127.0.0.1:5555, req=tcp://127.0.0.1:5557
+2026-03-13 19:54:39,215 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:39,215 [cogew_sandbox.multi_source] INFO: MultiSourceFusion created: kind=gmm
+2026-03-13 19:54:39,217 [cogew_sandbox.measurement_logger] INFO: MeasurementLogger: 
+output_dir=outputs\20260313_195439_phase2_distributed_sensing_seed42
+2026-03-13 19:54:39,217 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:39,217 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:39,217 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+2026-03-13 19:54:39,217 [cogew_sandbox.fusion_adapter] INFO: FusionAdapter created: kind=gmm, encoding=grid
+Traceback (most recent call last):
+  File "C:\AI Projects\CogEW_Sandbox\scripts\run_phase2.py", line 86, in <module>
+    main()
+    ~~~~^^
+  File "C:\AI Projects\CogEW_Sandbox\scripts\run_phase2.py", line 79, in main
+    runner.initialize()
+    ~~~~~~~~~~~~~~~~~^^
+  File "C:\AI Projects\CogEW_Sandbox\src\cogew_sandbox\orchestrator\runner.py", line 142, in initialize
+    self.mcp_server.start()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\AI Projects\CogEW_Sandbox\src\cogew_sandbox\mcp\server.py", line 66, in start
+    self._pub_socket.bind(self._pub_addr)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Scott Ruppel\AppData\Local\Programs\Python\Python313\Lib\site-packages\zmq\sugar\socket.py", line 
+320, in bind
+    super().bind(addr)
+    ~~~~~~~~~~~~^^^^^^
+  File "zmq/backend/cython/_zmq.py", line 1009, in zmq.backend.cython._zmq.Socket.bind
+    _check_rc(rc)
+    
+  File "zmq/backend/cython/_zmq.py", line 190, in zmq.backend.cython._zmq._check_rc
+    raise ZMQError(errno)
+    
+zmq.error.ZMQError: Address in use (addr='tcp://127.0.0.1:5555')

@@ -1,0 +1,30 @@
+# Tier 1 Command Center: multi-source fusion, dual-fusion meta-controller, C2
+# Full GPU compute budget (DGX Spark)
+
+platform:
+  type: "command_center"
+  tier: 1
+
+sensor:
+  type: "none"                  # does not sense directly in Phase 1
+  M: 0
+
+fusion:
+  engines: ["gmm", "track"]
+  state_encoding: "grid"
+  n_grid: 32
+  STATE_DIM: 128
+  multi_source: true            # ingests detections from all nodes
+
+beamforming:
+  enabled: false                # command center does not beamform
+
+dual_fusion:
+  enabled: true
+  novelty_threshold: 0.15
+  hysteresis_cycles: 3
+  initial_engine: "track"
+
+compute_budget:
+  max_inference_ms: 50
+  max_fusion_ms: 20
